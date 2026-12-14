@@ -1,16 +1,12 @@
 package quiet
 
+import "sync"
+
 // Logger allows logging of errors and panics.
 type Logger interface {
 	Error(err error)
 	Panic(p any)
 }
-
-type noopLogger struct{}
-
-func (n noopLogger) Error(error) {}
-
-func (n noopLogger) Panic(any) {}
 
 // Collector is a [Logger] variant that collects all
 // encountered errors and panics for later review.
@@ -35,4 +31,31 @@ func (c *Collector) Panic(p any) {
 // IsEmpty returns true if there aren't any errors or panics.
 func (c *Collector) IsEmpty() bool {
 	return len(c.Errors)+len(c.Panics) == 0
+}
+
+type noopLogger struct{}
+
+func (n noopLogger) Error(error) {}
+
+func (n noopLogger) Panic(any) {}
+
+type asyncLogger struct {
+	mux sync.Mutex
+	log Logger
+}
+
+func makeAsync(log Logger) Logger {
+	return &asyncLogger{log: log}
+}
+
+func (a *asyncLogger) Error(err error) {
+	a.mux.Lock()
+	defer a.mux.Unlock()
+	a.log.Error(err)
+}
+
+func (a *asyncLogger) Panic(p any) {
+	a.mux.Lock()
+	defer a.mux.Unlock()
+	a.log.Panic(p)
 }
