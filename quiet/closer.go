@@ -60,8 +60,9 @@ func (c *Closer) CloseAll() {
 func (c *Closer) CloseAsync() {
 	if c.logger == nil {
 		c.logger = noopLogger{}
+	} else {
+		c.logger = makeAsync(c.logger)
 	}
-	c.logger = makeAsync(c.logger)
 	var wg sync.WaitGroup
 	for _, closer := range slices.Backward(c.closers) {
 		wg.Go(c.closeFunc(closer))
